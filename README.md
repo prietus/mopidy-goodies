@@ -24,7 +24,7 @@ up the extra features on their own, and simply hide them on servers without it.
 |---|---|
 | 🎚️ **Signal path** | The real format reaching the DAC (from ALSA, not the file's tags) and whether the chain is **bit-perfect**. A warning when the DAC is unplugged or off. |
 | 📊 **Listening stats** | Every play is recorded on the server: totals, top artists, albums, genres and labels, by day of the week and hour, most played and recent — for any week, month, year or all time. |
-| 🎼 **Tidal, deeper** | Album **credits** (producers, engineers, every musician), editorial **reviews**, artist **biographies**, **favourites**, **radios** from any track or artist, and **playlists** you can create and edit. |
+| 🎼 **Tidal, deeper** | Album **credits** (producers, engineers, every musician), editorial **reviews**, artist **biographies**, **favourites**, **radios** from any track or artist, **playlists** you can create and edit, and the **feed** of new releases and monthly history mixes. |
 | 💿 **Your own files** | Pressing data from the tags (label, catalogue number, country), credits, and the same review and biography from the matching Tidal album. **Portraits** for local artists, artists spelled several ways shown **as one**, and every image in an album's folder (scans of the booklet, OBI, disc…) to **pick the cover** from. |
 | 🔄 **Library scans** | Run `mopidy local scan` from the app, with progress — no SSH. |
 | 🎵 **Visualizer feed** | Raw PCM over a WebSocket for spectrum displays (optional). |
@@ -504,6 +504,43 @@ limit). Cached in memory, misses included.
 }
 ```
 
+### Tidal feed
+
+```
+GET    /goodies/tidal/feed?limit=50
+```
+
+What the Tidal app shows under the bell, newest first: releases by the artists
+you follow (`album_release`, with an `album`) and the history mixes Tidal makes
+of what you listened to most each month (`history_mix`, with a `mix`). Both
+carry a `uri` Mopidy can browse or queue. `period` says how long ago it was —
+`this_week` (under 7 days), `this_month` (under 30), `last_month` (under 60) or
+`older` — so every client groups them alike; `unseen` is Tidal's count of the
+ones not yet seen in its own apps. `limit` goes up to 100. `502` if Tidal's
+lookup fails. Answers are reused for a minute.
+
+```json
+{
+  "activities": [
+    {
+      "type": "history_mix",
+      "occurred_at": "2026-12-01T00:00:00.000Z",
+      "period": "this_week",
+      "seen": true,
+      "mix": {
+        "id": "008a55a6b47a125cc583780a70856d",
+        "uri": "tidal:mix:008a55a6b47a125cc583780a70856d",
+        "title": "November 2026",
+        "subtitle": "Led Zeppelin, Pink Floyd, Jimi Hendrix and more",
+        "mix_type": "HISTORY_MONTHLY_MIX",
+        "image": "https://images.tidal.com/…"
+      }
+    }
+  ],
+  "unseen": 0
+}
+```
+
 ### Tidal radio
 
 ```
@@ -735,6 +772,9 @@ of the scan's output when it exits non-zero.
 
 ## History
 
+- **0.15** — Tidal's activity feed: releases by the artists you follow and the
+  monthly history mixes, grouped by how long ago.
+- **0.14** — Tidal lyrics.
 - **0.13** — the visualizer feed over UDP: unlike a FIFO it can't stall playback.
   Measured: the visualizer branch leaves the DAC's bytes untouched.
 - **0.12** — packages for Debian, Ubuntu, Fedora and Arch, built and tested on

@@ -91,6 +91,7 @@ from .isrc import NoTracks, tracks_by_isrc
 from . import playlists
 from .radio import NoSeed
 from .radio import radio as tidal_radio
+from .feed import feed as tidal_feed
 from .lyrics import LyricsNotFound
 from .lyrics import lyrics as tidal_lyrics
 from .texts import TextNotFound, album_review, artist_bio
@@ -132,6 +133,7 @@ def factory(config, core):
         (r"/tidal/isrc/([A-Za-z0-9]{12})", TidalIsrcHandler, common),
         (r"/tidal/radio", TidalRadioHandler, common),
         (r"/tidal/lyrics", TidalLyricsHandler, common),
+        (r"/tidal/feed", TidalFeedHandler, common),
         (r"/tidal/playlists", TidalPlaylistsHandler, common),
         (r"/tidal/playlists/([0-9a-fA-F-]{36})", TidalPlaylistHandler, common),
         (r"/tidal/playlists/([0-9a-fA-F-]{36})/tracks", TidalPlaylistTracksHandler, common),
@@ -223,6 +225,7 @@ class HealthHandler(_Base):
                 "isrc": True,
                 "radio": True,
                 "lyrics": True,
+                "feed": True,
                 "playlists": True,
                 "stats": True,
                 "audio": True,
@@ -352,6 +355,26 @@ class TidalLyricsHandler(_Base):
         except Exception as e:  # rate limits and other Tidal errors
             logger.warning("goodies: Tidal lyrics for %s failed: %s", uri, e)
             raise HTTPError(502, reason="Tidal lyrics lookup failed")
+        self.set_header("Content-Type", "application/json")
+        self.write(json.dumps(result))
+
+
+class TidalFeedHandler(_Base):
+    """Tidal's activity feed: releases by followed artists and history mixes."""
+
+    async def get(self):
+        from tornado.ioloop import IOLoop
+
+        try:
+            limit = int(self.get_query_argument("limit", "50"))
+        except ValueError:
+            raise HTTPError(400, reason="'limit' must be a number")
+        session = self._session()
+        try:
+            result = await IOLoop.current().run_in_executor(None, tidal_feed, session, limit)
+        except Exception as e:  # rate limits and other Tidal errors
+            logger.warning("goodies: Tidal feed failed: %s", e)
+            raise HTTPError(502, reason="Tidal feed lookup failed")
         self.set_header("Content-Type", "application/json")
         self.write(json.dumps(result))
 
